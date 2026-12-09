@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
+using Microsoft.EntityFrameworkCore;
 using QRCoder;
 using SkiaSharp;
 
@@ -15,7 +16,14 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
         p.WithOrigins(allowedOrigins).WithMethods("GET", "POST").WithExposedHeaders("X-Qr-Ecc", "X-Qr-Width");
 }));
 
+// Card storage: SQLite file for now (ConnectionStrings:Cards); the SQL Server provider replaces this for Azure SQL.
+builder.Services.AddDbContext<CardsDb>((sp, o) =>
+    o.UseSqlite(sp.GetRequiredService<IConfiguration>().GetConnectionString("Cards") ?? "Data Source=cards.db"));
+
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+    scope.ServiceProvider.GetRequiredService<CardsDb>().Database.EnsureCreated();
 
 app.UseCors();
 

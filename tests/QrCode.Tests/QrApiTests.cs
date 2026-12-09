@@ -1,14 +1,16 @@
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
 
+using QrCode.Tests.Cards;
+
 namespace QrCode.Tests;
 
-public class QrApiTests : IClassFixture<WebApplicationFactory<Program>>
+public class QrApiTests : IClassFixture<CardsFactory>
 {
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
     private readonly HttpClient _c;
 
-    public QrApiTests(WebApplicationFactory<Program> factory) => _c = factory.CreateClient();
+    public QrApiTests(CardsFactory factory) => _c = factory.CreateClient();
 
     [Fact]
     public async Task Health_is_ok()

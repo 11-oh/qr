@@ -3,13 +3,15 @@ using System.Text;
 using Microsoft.AspNetCore.Mvc.Testing;
 using SkiaSharp;
 
+using QrCode.Tests.Cards;
+
 namespace QrCode.Tests;
 
-public class LogoAndSizeTests : IClassFixture<WebApplicationFactory<Program>>
+public class LogoAndSizeTests : IClassFixture<CardsFactory>
 {
     private readonly HttpClient _c;
 
-    public LogoAndSizeTests(WebApplicationFactory<Program> factory) => _c = factory.CreateClient();
+    public LogoAndSizeTests(CardsFactory factory) => _c = factory.CreateClient();
 
     // ---- helpers ----------------------------------------------------------------
 
