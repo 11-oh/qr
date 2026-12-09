@@ -46,6 +46,8 @@
 .panel button, .report button.report-send {
   font: inherit; font-weight: 700; padding: 0.6rem 1.1rem; border-radius: 0.6rem; cursor: pointer; margin: 0.25rem 0.5rem 0.25rem 0;
 }
+.panel button.danger { background: #9b1c1c; color: #ffffff; border: 1px solid #7a1414; }
+.panel button.danger:hover:not(:disabled) { background: #b32020; }
 .panel button:disabled, .report button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .counter { font-size: 0.85rem; opacity: 0.75; text-align: right; }
