@@ -34,3 +34,35 @@ public static class CardTestKit
 
     public static async Task<string> ErrorText(HttpResponseMessage r) => (await Json(r)).GetProperty("error").GetString()!;
 }
+
+public static class ImageKit
+{
+    public static byte[] Png(int w, int h, SkiaSharp.SKColor? color = null)
+    {
+        using var bmp = new SkiaSharp.SKBitmap(w, h);
+        bmp.Erase(color ?? new SkiaSharp.SKColor(200, 30, 30));
+        using var img = SkiaSharp.SKImage.FromBitmap(bmp);
+        return img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray();
+    }
+
+    public static byte[] Jpeg(int w, int h)
+    {
+        using var bmp = new SkiaSharp.SKBitmap(w, h);
+        bmp.Erase(new SkiaSharp.SKColor(30, 30, 200));
+        using var img = SkiaSharp.SKImage.FromBitmap(bmp);
+        return img.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90).ToArray();
+    }
+
+    public static (int W, int H) Size(byte[] bytes)
+    {
+        using var bmp = SkiaSharp.SKBitmap.Decode(bytes);
+        return (bmp.Width, bmp.Height);
+    }
+
+    public static MultipartFormDataContent WithFiles(IEnumerable<(string, string)> fields, params (string Field, string FileName, byte[] Bytes)[] files)
+    {
+        var f = CardTestKit.Form(fields.ToArray());
+        foreach (var (field, name, bytes) in files) f.Add(new ByteArrayContent(bytes), field, name);
+        return f;
+    }
+}

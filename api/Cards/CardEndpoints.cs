@@ -35,6 +35,20 @@ public static class CardEndpoints
                 F("toName"), F("message"), F("fromName")));
             if (clean is null) return Results.BadRequest(new { error });
 
+            CardImages.Processed? photo = null, logo = null;
+            foreach (var (field, maxSide) in new[] { ("photo", CardImages.MaxPhotoSide), ("logo", CardImages.MaxLogoSide) })
+            {
+                var file = form.Files.GetFile(field);
+                if (file is null || file.Length == 0) continue;
+                if (CardKinds.IsGreeting(clean.Kind!)) return Results.BadRequest(new { error = $"Greeting cards can't have a {field}." });
+                if (file.Length > CardImages.MaxBytes) return Results.BadRequest(new { error = $"The {field} must be 1 MB or smaller." });
+                using var ms = new MemoryStream();
+                await file.CopyToAsync(ms);
+                var (image, imageError) = CardImages.Process(field, ms.ToArray(), maxSide);
+                if (image is null) return Results.BadRequest(new { error = imageError });
+                if (field == "photo") photo = image; else logo = image;
+            }
+
             var token = ManageToken.New();
             var card = new Card
             {
@@ -42,6 +56,8 @@ public static class CardEndpoints
                 Kind = clean.Kind!,
                 Name = clean.Name!, Title = clean.Title!, Phone = clean.Phone!, Email = clean.Email!, Website = clean.Website!,
                 ToName = clean.ToName!, Message = clean.Message!, FromName = clean.FromName!,
+                PhotoBytes = photo?.Bytes, PhotoType = photo?.ContentType,
+                LogoBytes = logo?.Bytes, LogoType = logo?.ContentType,
                 ManageTokenHash = ManageToken.Hash(token),
                 CreatedUtc = DateTime.UtcNow
             };
@@ -64,6 +80,31 @@ public static class CardEndpoints
                 createdUtc = card.CreatedUtc
             });
         });
+
+        cards.MapGet("/{id}/photo", async (string id, CardsDb db) =>
+        {
+            var card = await Find(db, id);
+            return card?.PhotoBytes is { Length: > 0 } ? Image(card.PhotoBytes, card.PhotoType) : NotFound();
+        });
+
+        cards.MapGet("/{id}/logo", async (string id, CardsDb db) =>
+        {
+            var card = await Find(db, id);
+            return card?.LogoBytes is { Length: > 0 } ? Image(card.LogoBytes, card.LogoType) : NotFound();
+        });
+    }
+
+    private static IResult Image(byte[] bytes, string? type) => new ImageResult(bytes, type ?? "image/png");
+
+    private sealed class ImageResult(byte[] bytes, string type) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext ctx)
+        {
+            ctx.Response.ContentType = type;
+            ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            ctx.Response.Headers["Cache-Control"] = "public, max-age=3600";
+            await ctx.Response.Body.WriteAsync(bytes);
+        }
     }
 
     internal static Task<Card?> Find(CardsDb db, string id) =>

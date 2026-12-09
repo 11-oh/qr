@@ -325,7 +325,7 @@ public static class QrService
         finally { resized?.Dispose(); }
     }
 
-    private static SKBitmap? DecodeLimited(byte[] bytes)
+    internal static SKBitmap? DecodeLimited(byte[] bytes)
     {
         try
         {
