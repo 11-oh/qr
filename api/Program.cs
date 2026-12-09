@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
 using SkiaSharp;
@@ -19,6 +21,29 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 // Card storage: SQLite file for now (ConnectionStrings:Cards); the SQL Server provider replaces this for Azure SQL.
 builder.Services.AddDbContext<CardsDb>((sp, o) =>
     o.UseSqlite(sp.GetRequiredService<IConfiguration>().GetConnectionString("Cards") ?? "Data Source=cards.db"));
+
+// Per-address limits on the card endpoints (requests per hour, settings under RateLimits:*PerHour).
+// Behind a proxy/Azure the real client address needs forwarded headers configured at hosting time.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new { error = "Too many requests from this address. Please try again later." }, ct);
+    };
+    void Limit(string name, string setting, int fallback) =>
+        o.AddPolicy(name, http =>
+        {
+            var permits = http.RequestServices.GetRequiredService<IConfiguration>().GetValue<int?>($"RateLimits:{setting}") ?? fallback;
+            return RateLimitPartition.GetFixedWindowLimiter(
+                $"{name}:{http.Connection.RemoteIpAddress}",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromHours(1), QueueLimit = 0 });
+        });
+    Limit("create", "CreatePerHour", 10);
+    Limit("delete", "DeletePerHour", 20);
+    Limit("report", "ReportPerHour", 10);
+});
 
 var app = builder.Build();
 
@@ -88,6 +113,7 @@ app.MapPost("/api/qr", async (HttpRequest request) =>
 .DisableAntiforgery() // anonymous public API: no cookies, no login, nothing to forge
 .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(2 * 1024 * 1024));
 
+app.UseRateLimiter();
 app.MapCards();
 
 app.Run();

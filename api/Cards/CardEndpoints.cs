@@ -65,7 +65,7 @@ public static class CardEndpoints
             await db.SaveChangesAsync();
 
             return Results.Created($"/api/cards/{card.Id}", new { id = card.Id, url = $"/c/{card.Id}", manageToken = token });
-        }).DisableAntiforgery();
+        }).DisableAntiforgery().RequireRateLimiting("create");
 
         cards.MapGet("/{id}", async (string id, CardsDb db) =>
         {
@@ -80,6 +80,32 @@ public static class CardEndpoints
                 createdUtc = card.CreatedUtc
             });
         });
+
+        // Wrong token, missing token and unknown card all look the same, so ids and tokens can't be probed.
+        cards.MapDelete("/{id}", async (string id, HttpRequest request, CardsDb db) =>
+        {
+            var token = request.Headers["X-Manage-Token"].ToString();
+            var card = IdShape.IsMatch(id) ? await db.Cards.FirstOrDefaultAsync(c => c.Id == id) : null;
+            var ok = ManageToken.Matches(token, card?.ManageTokenHash ?? new byte[32]) && card is not null;
+            if (!ok) return NotFound();
+            db.Cards.Remove(card!);
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        }).RequireRateLimiting("delete");
+
+        cards.MapPost("/{id}/report", async (string id, HttpRequest request, CardsDb db) =>
+        {
+            if (!request.HasFormContentType) return Results.BadRequest(new { error = "Send the report as a form." });
+            var form = await request.ReadFormAsync();
+            var reason = (form["reason"].ToString() ?? "").Trim();
+            if (reason.Length == 0) return Results.BadRequest(new { error = "Please say why you are reporting this card." });
+            if (new System.Globalization.StringInfo(reason).LengthInTextElements > 300)
+                return Results.BadRequest(new { error = "'reason' must be 300 characters or fewer." });
+            if (await Find(db, id) is null) return NotFound();
+            db.Reports.Add(new CardReport { CardId = id, Reason = reason });
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        }).DisableAntiforgery().RequireRateLimiting("report");
 
         cards.MapGet("/{id}/photo", async (string id, CardsDb db) =>
         {
