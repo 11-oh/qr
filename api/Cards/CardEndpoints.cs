@@ -107,6 +107,22 @@ public static class CardEndpoints
             return Results.NoContent();
         }).DisableAntiforgery().RequireRateLimiting("report");
 
+        cards.MapGet("/{id}/contact.vcf", async (string id, CardsDb db) =>
+        {
+            var card = await Find(db, id);
+            if (card is null || card.Kind != "business") return NotFound();
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(VCard.Build(card)), "text/vcard", "contact.vcf");
+        });
+
+        // The QR code for a card points at its public page: {PublicBaseUrl}/c/{id}.
+        cards.MapGet("/{id}/qr", async (string id, string? format, int? width, string? dark, string? light, string? ecc,
+            bool? download, CardsDb db, IConfiguration config) =>
+        {
+            if (await Find(db, id) is null) return NotFound();
+            var baseUrl = (config["PublicBaseUrl"] ?? "http://localhost:4200").TrimEnd('/');
+            return QrService.Render(new QrRequest($"{baseUrl}/c/{id}", format, null, width, dark, light, ecc, download, null, null, null));
+        });
+
         cards.MapGet("/{id}/photo", async (string id, CardsDb db) =>
         {
             var card = await Find(db, id);
