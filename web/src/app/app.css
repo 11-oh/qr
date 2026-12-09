@@ -124,3 +124,84 @@ input[type='color'] {
   border-radius: 6px;
   margin: 0;
 }
+
+.logo {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.logo legend {
+  padding: 0 0.35rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.logo input[type='file'] {
+  font: inherit;
+  font-weight: 400;
+  max-width: 100%;
+  color: var(--text);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 400;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.meta {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+input[type='number'] {
+  font: inherit;
+  font-weight: 400;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Let grid children and the logo box shrink on narrow screens; fieldsets otherwise
+   refuse to go narrower than their widest content (the file picker). */
+.layout > section,
+.logo {
+  min-width: 0;
+}
+
+.logo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.logo input[type='file'] {
+  width: 100%;
+}

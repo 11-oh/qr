@@ -31,9 +31,25 @@ Open http://localhost:4200.
 | `text` | required | up to 1500 characters |
 | `format` | `png` | `png` or `svg` |
 | `size` | `10` | pixels per module, 2-40 |
+| `width` | none | target width in pixels, 64-4096; wins over `size`. The real width is returned in the `X-Qr-Width` header |
 | `dark` / `light` | `000000` / `FFFFFF` | 6-digit hex, no `#` |
 | `ecc` | `M` | error correction: `L`, `M`, `Q`, `H` |
 | `download` | `false` | `true` sends a download header |
+
+### Logo in the middle
+
+`POST /api/qr` takes the same fields as a `multipart/form-data` form, plus:
+
+| Field | Default | Notes |
+|-------|---------|-------|
+| `logo` | none | PNG, JPG or SVG file, up to 1 MB. Checked by content, not file name. |
+| `logoSize` | `18` | percent of the code width, 10-22 |
+| `logoBackground` | `true` | plain backing in the light colour behind the logo |
+
+- With a logo, error correction is raised to at least `Q` (and `H` above 15%) so the code still scans. The effective level is returned in the `X-Qr-Ecc` header.
+- SVG logos need `format=svg` (a PNG code cannot embed a vector logo here). PNG and JPG logos work with both formats.
+- Logos are processed in memory and never stored. Rasters are decoded and re-encoded as PNG; an SVG logo is embedded as an inert image, never as inline markup, and SVGs with a DOCTYPE or external references are refused.
+- PNG logos are drawn with SkiaSharp (works on Windows and Linux); SVG output uses QRCoder's built-in logo support.
 
 `GET /api/health` returns `{"status":"ok"}`.
 
