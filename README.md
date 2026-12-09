@@ -1,0 +1,46 @@
+# 11-OH QR
+
+A free QR code generator: Angular front end + ASP.NET Core (.NET 10) API that generates QR codes with [QRCoder](https://github.com/codebude/QRCoder).
+
+```
+api/   ASP.NET Core minimal API  (http://localhost:5022)
+web/   Angular app               (http://localhost:4200, proxies /api to the API)
+```
+
+## Run locally
+
+Terminal 1 (API):
+
+    cd api
+    dotnet run --no-launch-profile --urls http://localhost:5022
+
+Terminal 2 (web):
+
+    cd web
+    npm install
+    npx ng serve
+
+Open http://localhost:4200.
+
+## API
+
+`GET /api/qr`
+
+| Param | Default | Notes |
+|-------|---------|-------|
+| `text` | required | up to 1500 characters |
+| `format` | `png` | `png` or `svg` |
+| `size` | `10` | pixels per module, 2-40 |
+| `dark` / `light` | `000000` / `FFFFFF` | 6-digit hex, no `#` |
+| `ecc` | `M` | error correction: `L`, `M`, `Q`, `H` |
+| `download` | `false` | `true` sends a download header |
+
+`GET /api/health` returns `{"status":"ok"}`.
+
+Invalid input returns HTTP 400 with `{ "error": "..." }`.
+
+## Before going public
+
+- Pick hosting (e.g. Azure Static Web Apps for `web/` + App Service or Container Apps for `api/`).
+- Set `AllowedOrigins` in the API config if the front end is on a different origin.
+- Consider rate limiting on `/api/qr`.

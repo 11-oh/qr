@@ -1,0 +1,77 @@
+<main>
+  <header>
+    <h1>11-OH QR</h1>
+    <p>Free QR codes, no sign-up. Type a link or any text, tweak the look, and download it.</p>
+  </header>
+
+  <div class="layout">
+    <section class="controls" aria-label="QR code options">
+      <label>
+        <span>Text or URL</span>
+        <textarea
+          rows="3"
+          maxlength="1500"
+          [value]="text()"
+          (input)="onInput(text, $event)"
+          placeholder="https://example.com"
+        ></textarea>
+      </label>
+
+      <div class="row">
+        <label>
+          <span>Format</span>
+          <select [value]="format()" (change)="onInput(format, $event)">
+            <option value="png">PNG</option>
+            <option value="svg">SVG</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Error correction</span>
+          <select [value]="ecc()" (change)="onInput(ecc, $event)">
+            <option value="L">Low (7%)</option>
+            <option value="M">Medium (15%)</option>
+            <option value="Q">Quartile (25%)</option>
+            <option value="H">High (30%)</option>
+          </select>
+        </label>
+      </div>
+
+      <label>
+        <span>Size: {{ size() }} px per square</span>
+        <input type="range" min="4" max="30" [value]="size()" (input)="setSize($event)" />
+      </label>
+
+      <div class="row">
+        <label>
+          <span>Foreground</span>
+          <input type="color" [value]="dark()" (input)="onInput(dark, $event)" />
+        </label>
+        <label>
+          <span>Background</span>
+          <input type="color" [value]="light()" (input)="onInput(light, $event)" />
+        </label>
+      </div>
+    </section>
+
+    <section class="preview" aria-live="polite">
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      @if (previewUrl(); as url) {
+        <img
+          [src]="url"
+          alt="Generated QR code"
+          (load)="onLoad()"
+          (error)="onError()"
+          [class.hidden]="error()"
+        />
+        @if (!error()) {
+          <a class="download" [href]="downloadUrl()" download>Download {{ format().toUpperCase() }}</a>
+        }
+      } @else {
+        <p class="empty">Enter some text to see your QR code.</p>
+      }
+    </section>
+  </div>
+</main>
