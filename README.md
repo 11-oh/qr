@@ -57,3 +57,7 @@ npx ng test --no-watch              # web tests
 ```
 
 The API tests cover input validation, PNG and SVG output, colors and the download header. The web tests cover the live preview and the light/dark toggle.
+
+## License
+
+Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You can read, run, fork and learn from this code, and use it for personal, educational, charitable or other noncommercial purposes. **Commercial use is not allowed without a separate license** from 11-OH; open an issue on this repository to ask about one. This is not an OSI-approved open-source license.
