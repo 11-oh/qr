@@ -88,6 +88,8 @@ app.MapPost("/api/qr", async (HttpRequest request) =>
 .DisableAntiforgery() // anonymous public API: no cookies, no login, nothing to forge
 .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(2 * 1024 * 1024));
 
+app.MapCards();
+
 app.Run();
 
 public record QrRequest(
