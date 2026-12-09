@@ -34,3 +34,10 @@
 .qr { display: block; max-width: min(100%, 20rem); height: auto; background: #fff; padding: 0.5rem; border-radius: 0.5rem; margin-bottom: 0.75rem; }
 .row { display: flex; gap: 1rem; flex-wrap: wrap; }
 .download { display: inline-block; margin-right: 1rem; font-weight: 600; }
+
+.public .actions { display: flex; gap: 1rem; justify-content: center; align-items: center; margin: 1.25rem 0; flex-wrap: wrap; }
+.button { display: inline-block; padding: 0.7rem 1.2rem; border-radius: 0.6rem; font-weight: 700; text-decoration: none; background: var(--accent, #0f6e6e); color: #fff; }
+.report { max-width: 28rem; margin: 1.5rem auto 0; text-align: center; display: grid; gap: 0.5rem; }
+.report textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.link { background: none; border: none; text-decoration: underline; cursor: pointer; color: inherit; font: inherit; }
+.status { text-align: center; }
