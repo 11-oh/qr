@@ -44,3 +44,16 @@ Invalid input returns HTTP 400 with `{ "error": "..." }`.
 - Pick hosting (e.g. Azure Static Web Apps for `web/` + App Service or Container Apps for `api/`).
 - Set `AllowedOrigins` in the API config if the front end is on a different origin.
 - Consider rate limiting on `/api/qr`.
+
+## Tests
+
+Every pull request runs the same checks in GitHub Actions (build, API tests, web tests). To run them locally:
+
+```powershell
+dotnet test tests/QrCode.Tests/QrCode.Tests.csproj      # API tests
+cd web
+npm ci
+npx ng test --no-watch              # web tests
+```
+
+The API tests cover input validation, PNG and SVG output, colors and the download header. The web tests cover the live preview and the light/dark toggle.
