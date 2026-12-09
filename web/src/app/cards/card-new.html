@@ -1,0 +1,54 @@
+@if (kind(); as k) {
+  <main class="page">
+    <header>
+      <h1>{{ label() }}</h1>
+      <p><a routerLink="/cards">All templates</a></p>
+    </header>
+
+    <div class="layout">
+      <form class="form" (submit)="$event.preventDefault(); publish()">
+        @if (greeting()) {
+          <label><span>To</span>
+            <input name="toName" maxlength="60" [value]="toName()" (input)="set(toName, $event)" autocomplete="off" /></label>
+          <label><span>Message (required)</span>
+            <textarea name="message" rows="5" maxlength="500" [value]="message()" (input)="set(message, $event)"></textarea></label>
+          <label><span>From</span>
+            <input name="fromName" maxlength="60" [value]="fromName()" (input)="set(fromName, $event)" autocomplete="off" /></label>
+        } @else {
+          <label><span>Name (required)</span>
+            <input name="name" maxlength="80" [value]="name()" (input)="set(name, $event)" autocomplete="name" /></label>
+          <label><span>Title</span>
+            <input name="title" maxlength="80" [value]="title()" (input)="set(title, $event)" autocomplete="organization-title" /></label>
+          <label><span>Phone</span>
+            <input name="phone" type="tel" maxlength="30" [value]="phone()" (input)="set(phone, $event)" autocomplete="tel" /></label>
+          <label><span>Email</span>
+            <input name="email" type="email" maxlength="120" [value]="email()" (input)="set(email, $event)" autocomplete="email" /></label>
+          <label><span>Website</span>
+            <input name="website" maxlength="200" [value]="website()" (input)="set(website, $event)" autocomplete="url" placeholder="example.com" /></label>
+          <label><span>Photo (PNG or JPG, up to 1 MB)</span>
+            <input name="photo" type="file" accept="image/png,image/jpeg" (change)="onFile('photo', $event)" /></label>
+          @if (photoError()) { <p class="field-error photo-error" role="alert">{{ photoError() }}</p> }
+          <label><span>Logo (PNG or JPG, up to 1 MB)</span>
+            <input name="logo" type="file" accept="image/png,image/jpeg" (change)="onFile('logo', $event)" /></label>
+          @if (logoError()) { <p class="field-error logo-error" role="alert">{{ logoError() }}</p> }
+        }
+
+        <label class="check">
+          <input class="notice" type="checkbox" [checked]="accepted()" (change)="accepted.set($any($event.target).checked)" />
+          <span>I understand anyone with the link or QR code can see this card, and it stays online until I delete it.</span>
+        </label>
+
+        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+
+        <button class="publish" type="submit" [disabled]="!canPublish()">
+          {{ busy() ? 'Publishing…' : 'Publish card' }}
+        </button>
+      </form>
+
+      <section class="preview" aria-label="Card preview">
+        <h2>Preview</h2>
+        <app-card-view [card]="preview()" />
+      </section>
+    </div>
+  </main>
+}
