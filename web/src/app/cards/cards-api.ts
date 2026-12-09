@@ -53,8 +53,9 @@ export class CardsApi {
 
   async remove(id: string, token: string): Promise<boolean> {
     const res = await this.send(`/api/cards/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'X-Manage-Token': token } });
-    if (res.status === 429) throw new Error(await this.errorText(res));
-    return res.ok;
+    if (res.ok) return true;
+    if (res.status === 404) return false; // wrong token or no such card: the link is no good
+    throw new Error(await this.errorText(res)); // rate limit, server trouble: the link may still be fine
   }
 
   async report(id: string, reason: string): Promise<boolean> {

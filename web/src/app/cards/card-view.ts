@@ -33,9 +33,10 @@ export class CardView {
     return 'tel:' + (raw.startsWith('+') ? '+' : '') + digits;
   });
 
+  /** Only plain addresses become mailto: links; anything that could add ?cc= or &body= parameters is shown as text. */
   protected readonly mailHref = computed(() => {
     const e = this.card().email.trim();
-    return e ? 'mailto:' + e : null;
+    return /^[^@\s?&%/#]+@[^@\s?&%/#]+\.[^@\s?&%/#]{2,}$/.test(e) ? 'mailto:' + e : null;
   });
 
   /** Only real web addresses become links. */

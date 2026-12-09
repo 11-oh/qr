@@ -35,6 +35,19 @@ export const TEMPLATES: Template[] = [
     palette: { bg: '#eaf0ff', fg: '#16204a', accent: '#4a63e7' } },
 ];
 
+/** Field limits, matching the API. Counted in characters as a person sees them. */
+export const LIMITS = { name: 80, title: 80, phone: 30, email: 120, website: 200, toName: 60, fromName: 60, message: 500 } as const;
+
+export function graphemeCount(text: string): number {
+  const Segmenter = (Intl as unknown as { Segmenter?: new (l?: string, o?: { granularity: string }) => { segment(s: string): Iterable<unknown> } }).Segmenter;
+  if (Segmenter) {
+    let n = 0;
+    for (const _ of new Segmenter(undefined, { granularity: 'grapheme' }).segment(text)) n++;
+    return n;
+  }
+  return Array.from(text).length;
+}
+
 export function isGreeting(kind: CardKind): boolean {
   return kind !== 'business';
 }

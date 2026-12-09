@@ -31,6 +31,12 @@
             <input type="number" [min]="minWidth" [max]="maxWidth" [value]="customWidth()" (input)="customWidth.set($any($event.target).valueAsNumber)" /></label>
         }
       </div>
+      @if (hasLogo()) {
+        <label class="check">
+          <input class="with-logo" type="checkbox" [checked]="withLogo()" (change)="withLogo.set($any($event.target).checked)" />
+          <span>Put my logo in the middle of the QR code.</span>
+        </label>
+      }
       <p>
         <a class="download" [href]="pngDownload()" download="ecard-qr.png">Download PNG</a>
         <a class="download" [href]="svgDownload()" download="ecard-qr.svg">Download SVG</a>

@@ -47,3 +47,6 @@
   font: inherit; font-weight: 700; padding: 0.6rem 1.1rem; border-radius: 0.6rem; cursor: pointer; margin: 0.25rem 0.5rem 0.25rem 0;
 }
 .panel button:disabled, .report button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.counter { font-size: 0.85rem; opacity: 0.75; text-align: right; }
+.counter.over { color: #b3261e; opacity: 1; font-weight: 700; }

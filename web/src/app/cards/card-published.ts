@@ -1,8 +1,8 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MAX_WIDTH, MIN_WIDTH, SIZE_PRESETS } from '../qr/qr-page';
-
-interface StoredResult { id: string; manageToken: string }
+import { CardResults, StoredResult } from './card-results';
+import { CardsApi } from './cards-api';
 
 @Component({
   selector: 'app-card-published',
@@ -16,7 +16,10 @@ export class CardPublished {
   protected readonly minWidth = MIN_WIDTH;
   protected readonly maxWidth = MAX_WIDTH;
 
-  protected readonly result = this.readResult();
+  private readonly api = inject(CardsApi);
+  protected readonly result = this.readResult() ?? inject(CardResults).get(this.id);
+  protected readonly hasLogo = signal(false);
+  protected readonly withLogo = signal(false);
   protected readonly cardLink = `${location.origin}/c/${this.id}`;
   protected readonly manageLink = this.result ? `${location.origin}/manage/${this.id}#${this.result.manageToken}` : '';
 
@@ -31,12 +34,15 @@ export class CardPublished {
     return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Number.isFinite(w) ? w : MIN_WIDTH));
   });
 
-  protected readonly qrSrc = computed(() => `/api/cards/${this.id}/qr?format=png&width=${this.width()}`);
-  protected readonly pngDownload = computed(() => `/api/cards/${this.id}/qr?format=png&width=${this.width()}&download=true`);
-  protected readonly svgDownload = computed(() => `/api/cards/${this.id}/qr?format=svg&download=true`);
+  private readonly logoQuery = computed(() => (this.withLogo() ? '&withLogo=true' : ''));
+  protected readonly qrSrc = computed(() => `/api/cards/${this.id}/qr?format=png&width=${this.width()}${this.logoQuery()}`);
+  protected readonly pngDownload = computed(() => `/api/cards/${this.id}/qr?format=png&width=${this.width()}&download=true${this.logoQuery()}`);
+  protected readonly svgDownload = computed(() => `/api/cards/${this.id}/qr?format=svg&download=true${this.logoQuery()}`);
 
   constructor() {
     if (this.result) {
+      // A business card with a logo can carry it in the middle of its QR code.
+      this.api.get(this.id).then((c) => this.hasLogo.set(c?.kind === 'business' && !!c.logoUrl), () => undefined);
       // The manage token is only in this browser tab, so warn before the tab is closed until it is saved.
       const warn = (e: BeforeUnloadEvent) => {
         if (this.saved()) return;

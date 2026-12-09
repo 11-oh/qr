@@ -1,7 +1,8 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MAX_LOGO_BYTES } from '../qr/qr-page';
-import { CardData, CardKind, TEMPLATES, isGreeting } from './card-model';
+import { CardData, CardKind, LIMITS, TEMPLATES, graphemeCount, isGreeting } from './card-model';
+import { CardResults } from './card-results';
 import { CardView } from './card-view';
 import { CardsApi } from './cards-api';
 
@@ -16,6 +17,7 @@ const PICTURE_TYPES = ['image/png', 'image/jpeg'];
 export class CardNew {
   private readonly api = inject(CardsApi);
   private readonly router = inject(Router);
+  private readonly results = inject(CardResults);
 
   protected readonly kind = signal<CardKind | null>(null);
   protected readonly label = computed(() => TEMPLATES.find((t) => t.kind === this.kind())?.label ?? '');
@@ -48,8 +50,20 @@ export class CardNew {
     photoUrl: this.photoPreview(), logoUrl: this.logoPreview(),
   }));
 
+  protected readonly limits = LIMITS;
+  protected readonly messageCount = computed(() => graphemeCount(this.message()));
+
+  /** Fields over their limit, in plain words. Limits count characters as a person sees them (an emoji is one). */
+  protected readonly overLimit = computed(() => {
+    const fields: [string, string, keyof typeof LIMITS][] = this.greeting()
+      ? [['To', this.toName(), 'toName'], ['Message', this.message(), 'message'], ['From', this.fromName(), 'fromName']]
+      : [['Name', this.name(), 'name'], ['Title', this.title(), 'title'], ['Phone', this.phone(), 'phone'], ['Email', this.email(), 'email'], ['Website', this.website(), 'website']];
+    return fields.filter(([, v, k]) => graphemeCount(v) > LIMITS[k]).map(([label, , k]) => `${label} must be ${LIMITS[k]} characters or fewer.`);
+  });
+
   protected readonly valid = computed(() =>
-    this.kind() !== null && (this.greeting() ? this.message().trim().length > 0 : this.name().trim().length > 0));
+    this.kind() !== null && this.overLimit().length === 0 &&
+    (this.greeting() ? this.message().trim().length > 0 : this.name().trim().length > 0));
   protected readonly canPublish = computed(() => this.valid() && this.accepted() && !this.busy());
 
   constructor() {
@@ -96,10 +110,11 @@ export class CardNew {
       : { kind: this.kind()!, name: this.name(), title: this.title(), phone: this.phone(), email: this.email(), website: this.website() };
     try {
       const made = await this.api.create(fields, this.photoFile(), this.logoFile());
+      this.results.set({ id: made.id, manageToken: made.manageToken });
       try {
         // Kept for this tab only, so a refresh of the next page doesn't lose the one-time manage token.
         sessionStorage.setItem(`ecard-result-${made.id}`, JSON.stringify({ id: made.id, manageToken: made.manageToken }));
-      } catch { /* storage blocked: the token is still shown once on the next page */ }
+      } catch { /* storage blocked: the in-memory copy above still lets the next page show the token */ }
       await this.router.navigate(['/cards/published', made.id]);
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
