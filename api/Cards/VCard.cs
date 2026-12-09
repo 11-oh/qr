@@ -12,6 +12,7 @@ public static class VCard
         }
         sb.Append("BEGIN:VCARD\r\nVERSION:3.0\r\n");
         Line("FN", card.Name);
+        if (card.Name.Length > 0) sb.Append("N:").Append(StructuredName(card.Name)).Append("\r\n");
         Line("TITLE", card.Title);
         Line("TEL", card.Phone);
         Line("EMAIL", card.Email);
@@ -20,13 +21,22 @@ public static class VCard
         return sb.ToString();
     }
 
+    /// <summary>vCard 3.0 requires N (Family;Given;;;). The last word is taken as the family name.</summary>
+    private static string StructuredName(string name)
+    {
+        var t = name.Trim();
+        var i = t.LastIndexOf(' ');
+        var (given, family) = i < 0 ? ("", t) : (t[..i].Trim(), t[(i + 1)..]);
+        return Escape(family) + ";" + Escape(given) + ";;;";
+    }
+
     /// <summary>Drops CR/LF and control characters (so a value can never start a new line) and escapes \ ; ,.</summary>
     private static string Escape(string value)
     {
         var sb = new StringBuilder(value.Length);
         foreach (var ch in value)
         {
-            if (char.IsControl(ch)) { if (ch is '\r' or '\n') sb.Append(' '); continue; }
+            if (CardValidator.IsHidden(ch)) { if (ch is '\r' or '\n') sb.Append(' '); continue; }
             if (ch is '\\' or ';' or ',') sb.Append('\\');
             sb.Append(ch);
         }

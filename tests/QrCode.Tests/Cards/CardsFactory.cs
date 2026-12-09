@@ -13,6 +13,7 @@ public class CardsFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbFile = Path.Combine(Path.GetTempPath(), $"cards-test-{Guid.NewGuid():N}.db");
     private readonly Dictionary<string, string?> _settings;
+    private string? _environment;
 
     // xUnit needs exactly one public constructor; use CardsFactory.With(...) for custom settings.
     public CardsFactory() : this([]) { }
@@ -31,8 +32,15 @@ public class CardsFactory : WebApplicationFactory<Program>
         foreach (var (k, v) in overrides) _settings[k] = v;
     }
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+    /// <summary>The API running as a different hosting environment (the tests default to Development).</summary>
+    public static CardsFactory InEnvironment(string environment, params (string Key, string Value)[] overrides) =>
+        new(overrides) { _environment = environment };
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        if (_environment is not null) builder.UseEnvironment(_environment);
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(_settings));
+    }
 
     protected override void Dispose(bool disposing)
     {

@@ -65,7 +65,8 @@ public static class CardEndpoints
             await db.SaveChangesAsync();
 
             return Results.Created($"/api/cards/{card.Id}", new { id = card.Id, url = $"/c/{card.Id}", manageToken = token });
-        }).DisableAntiforgery().RequireRateLimiting("create");
+        }).DisableAntiforgery().RequireRateLimiting("create")
+          .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(2_621_440)); // two 1 MB images plus text
 
         cards.MapGet("/{id}", async (string id, CardsDb db) =>
         {
@@ -85,18 +86,23 @@ public static class CardEndpoints
         cards.MapDelete("/{id}", async (string id, HttpRequest request, CardsDb db) =>
         {
             var token = request.Headers["X-Manage-Token"].ToString();
-            var card = IdShape.IsMatch(id) ? await db.Cards.FirstOrDefaultAsync(c => c.Id == id) : null;
+            var card = IdShape.IsMatch(id) ? await db.Cards.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id) : null;
             var ok = ManageToken.Matches(token, card?.ManageTokenHash ?? new byte[32]) && card is not null;
             if (!ok) return NotFound();
-            db.Cards.Remove(card!);
-            await db.SaveChangesAsync();
-            return Results.NoContent();
+            // One statement: if another request deleted it first, zero rows go and this one is a 404 too.
+            var removed = await db.Cards.Where(c => c.Id == id).ExecuteDeleteAsync();
+            return removed == 0 ? NotFound() : Results.NoContent();
         }).RequireRateLimiting("delete");
 
         cards.MapPost("/{id}/report", async (string id, HttpRequest request, CardsDb db) =>
         {
             if (!request.HasFormContentType) return Results.BadRequest(new { error = "Send the report as a form." });
-            var form = await request.ReadFormAsync();
+            IFormCollection form;
+            try { form = await request.ReadFormAsync(); }
+            catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException or IOException)
+            {
+                return Results.BadRequest(new { error = "That report could not be read." });
+            }
             var reason = (form["reason"].ToString() ?? "").Trim();
             if (reason.Length == 0) return Results.BadRequest(new { error = "Please say why you are reporting this card." });
             if (new System.Globalization.StringInfo(reason).LengthInTextElements > 300)
@@ -105,22 +111,26 @@ public static class CardEndpoints
             db.Reports.Add(new CardReport { CardId = id, Reason = reason });
             await db.SaveChangesAsync();
             return Results.NoContent();
-        }).DisableAntiforgery().RequireRateLimiting("report");
+        }).DisableAntiforgery().RequireRateLimiting("report")
+          .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(8 * 1024));
 
         cards.MapGet("/{id}/contact.vcf", async (string id, CardsDb db) =>
         {
             var card = await Find(db, id);
             if (card is null || card.Kind != "business") return NotFound();
-            return Results.File(System.Text.Encoding.UTF8.GetBytes(VCard.Build(card)), "text/vcard", "contact.vcf");
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(VCard.Build(card)), "text/vcard; charset=utf-8", "contact.vcf");
         });
 
         // The QR code for a card points at its public page: {PublicBaseUrl}/c/{id}.
         cards.MapGet("/{id}/qr", async (string id, string? format, int? width, string? dark, string? light, string? ecc,
-            bool? download, CardsDb db, IConfiguration config) =>
+            bool? download, bool? withLogo, CardsDb db, IConfiguration config) =>
         {
-            if (await Find(db, id) is null) return NotFound();
-            var baseUrl = (config["PublicBaseUrl"] ?? "http://localhost:4200").TrimEnd('/');
-            return QrService.Render(new QrRequest($"{baseUrl}/c/{id}", format, null, width, dark, light, ecc, download, null, null, null));
+            var card = await Find(db, id);
+            if (card is null) return NotFound();
+            var baseUrl = (config["PublicBaseUrl"] ?? "").TrimEnd('/');
+            // A business card's own (already cleaned) logo can go in the middle of its QR code.
+            var logo = withLogo == true ? card.LogoBytes : null;
+            return QrService.Render(new QrRequest($"{baseUrl}/c/{id}", format, null, width, dark, light, ecc, download, logo, null, null));
         });
 
         cards.MapGet("/{id}/photo", async (string id, CardsDb db) =>
@@ -144,7 +154,8 @@ public static class CardEndpoints
         {
             ctx.Response.ContentType = type;
             ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
-            ctx.Response.Headers["Cache-Control"] = "public, max-age=3600";
+            // Not cached: once a card is deleted its photo must stop being served from browser or shared caches.
+            ctx.Response.Headers["Cache-Control"] = "private, no-cache";
             await ctx.Response.Body.WriteAsync(bytes);
         }
     }

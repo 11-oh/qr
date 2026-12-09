@@ -9,13 +9,14 @@ public record CardInput(
 
 public static class CardValidator
 {
+    public const int MaxCodeUnitsPerCharacter = 8;
     public const int MaxName = 80, MaxTitle = 80, MaxEmail = 120, MaxWebsite = 200, MaxPhone = 30,
         MaxToFrom = 60, MaxMessage = 500;
 
     private static readonly Regex PhoneShape =
         new(@"^\+?[0-9 ().\-]+(\s*ext\.?\s*[0-9]+)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex EmailShape =
-        new(@"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$", RegexOptions.Compiled);
+        new(@"^[^@\s?&%/#]+@[^@\s?&%/#]+\.[^@\s?&%/#]{2,}$", RegexOptions.Compiled);
     private static readonly Regex AnyScheme =
         new(@"^[a-zA-Z][a-zA-Z0-9+.\-]*:", RegexOptions.Compiled);
 
@@ -34,7 +35,8 @@ public static class CardValidator
         string Field(string name, string? value, int max, bool multiline = false)
         {
             var clean = CleanText(value, multiline);
-            if (Length(clean) > max) error ??= $"'{name}' must be {max} characters or fewer.";
+            // Also cap raw size: combining marks make a huge string count as few "characters".
+            if (Length(clean) > max || clean.Length > max * MaxCodeUnitsPerCharacter) error ??= $"'{name}' must be {max} characters or fewer.";
             return clean;
         }
 
@@ -64,7 +66,7 @@ public static class CardValidator
         {
             var normalised = NormaliseWebsite(website);
             if (normalised is null) return (null, "'website' must be a web address starting with http:// or https://.");
-            if (Length(normalised) > MaxWebsite) return (null, $"'website' must be {MaxWebsite} characters or fewer.");
+            if (Length(normalised) > MaxWebsite || normalised.Length > MaxWebsite * MaxCodeUnitsPerCharacter) return (null, $"'website' must be {MaxWebsite} characters or fewer.");
             website = normalised;
         }
 
@@ -104,10 +106,17 @@ public static class CardValidator
         foreach (var ch in text)
         {
             if (ch == '\n') { if (multiline) sb.Append(ch); else sb.Append(' '); continue; }
-            if (char.IsControl(ch)) continue;
+            if (IsHidden(ch)) continue;
             sb.Append(ch);
         }
         return sb.ToString().Trim();
+    }
+
+    /// <summary>Control characters, bidirectional overrides/isolates and line/paragraph separators: never kept in a card.</summary>
+    public static bool IsHidden(char ch)
+    {
+        int c = ch;
+        return char.IsControl(ch) || c is >= 0x202A and <= 0x202E || c is >= 0x2066 and <= 0x2069 || c is 0x2028 or 0x2029;
     }
 
     private static int Length(string s) => new StringInfo(s).LengthInTextElements;

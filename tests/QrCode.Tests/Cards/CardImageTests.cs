@@ -131,7 +131,7 @@ public class CardImageTests : IClassFixture<CardsFactory>
         var id = (await Json(r)).GetProperty("id").GetString()!;
         var img = await _c.GetAsync($"/api/cards/{id}/logo");
         Assert.Equal("nosniff", img.Headers.GetValues("X-Content-Type-Options").Single());
-        Assert.Contains("max-age=3600", img.Headers.GetValues("Cache-Control").Single());
+        Assert.Contains("no-cache", img.Headers.GetValues("Cache-Control").Single());
         Assert.Equal("noindex, nofollow", img.Headers.GetValues("X-Robots-Tag").Single());
     }
 }
