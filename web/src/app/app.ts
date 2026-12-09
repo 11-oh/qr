@@ -1,10 +1,12 @@
 import { Component, computed, effect, signal } from '@angular/core';
+import { ThemeToggle } from './theme-toggle';
 
 type Format = 'png' | 'svg';
 type Ecc = 'L' | 'M' | 'Q' | 'H';
 
 @Component({
   selector: 'app-root',
+  imports: [ThemeToggle],
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
