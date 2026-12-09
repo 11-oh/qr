@@ -42,10 +42,10 @@ type State = 'loading' | 'ready' | 'confirm' | 'deleting' | 'deleted' | 'invalid
             @if (problem()) { <p class="form-error" role="alert">{{ problem() }}</p> }
             @if (state() === 'ready') {
               <p>Deleting removes the card and its QR code for good. This can't be undone.</p>
-              <button type="button" class="delete-open" (click)="state.set('confirm')">Delete this card</button>
+              <button type="button" class="delete-open danger" (click)="state.set('confirm')">Delete this card</button>
             } @else {
               <p><strong>Are you sure?</strong> Anyone with the link will no longer see this card.</p>
-              <button type="button" class="delete-confirm" [disabled]="state() === 'deleting'" (click)="remove()">Yes, delete it</button>
+              <button type="button" class="delete-confirm danger" [disabled]="state() === 'deleting'" (click)="remove()">Yes, delete it</button>
               <button type="button" class="delete-cancel" [disabled]="state() === 'deleting'" (click)="cancel()">Keep it</button>
             }
           </section>
