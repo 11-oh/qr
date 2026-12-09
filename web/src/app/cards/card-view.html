@@ -1,0 +1,34 @@
+@let c = card();
+<article class="card" [class]="'card kind-' + c.kind" [attr.aria-label]="c.kind === 'business' ? 'Business card' : 'Greeting card'">
+  @switch (c.kind) {
+    @case ('business') {
+      <header class="biz-head">
+        @if (c.photoUrl) { <img class="photo" [src]="c.photoUrl" alt="" /> }
+        <div>
+          <h2 class="name" dir="auto">{{ c.name }}</h2>
+          @if (c.title) { <p class="title" dir="auto">{{ c.title }}</p> }
+        </div>
+        @if (c.logoUrl) { <img class="logo" [src]="c.logoUrl" alt="" /> }
+      </header>
+      <ul class="details">
+        @if (telHref(); as href) { <li><a [href]="href" dir="auto">{{ c.phone }}</a></li> }
+        @if (mailHref(); as href) { <li><a [href]="href" dir="auto">{{ c.email }}</a></li> }
+        @else if (c.email) { <li dir="auto">{{ c.email }}</li> }
+        @if (siteHref(); as href) { <li><a [href]="href" target="_blank" rel="noopener noreferrer nofollow ugc" dir="auto">{{ c.website }}</a></li> }
+      </ul>
+    }
+    @default {
+      <div class="art">
+        @switch (c.kind) {
+          @case ('birthday') { <app-birthday-art /> }
+          @case ('anniversary') { <app-anniversary-art /> }
+          @case ('getwell') { <app-getwell-art /> }
+          @case ('congrats') { <app-congrats-art /> }
+        }
+      </div>
+      @if (c.toName) { <p class="to" dir="auto">Dear {{ c.toName }},</p> }
+      <p class="message" dir="auto">{{ c.message }}</p>
+      @if (c.fromName) { <p class="from" dir="auto">{{ c.fromName }}</p> }
+    }
+  }
+</article>

@@ -1,0 +1,66 @@
+<main class="page">
+  @if (result) {
+    <header>
+      <h1>Your card is live</h1>
+      <p>Share the link or the QR code. Anyone who has it can open the card.</p>
+    </header>
+
+    <section class="panel">
+      <h2>Card link</h2>
+      <div class="copy-row">
+        <input class="card-link" readonly [value]="cardLink" (focus)="selectAll($event)" aria-label="Card link" />
+        <button type="button" (click)="copy('card', cardLink)">{{ copied() === 'card' ? 'Copied' : 'Copy' }}</button>
+      </div>
+      <p><a [href]="'/c/' + id" target="_blank" rel="noopener">Open the card</a></p>
+    </section>
+
+    <section class="panel">
+      <h2>QR code</h2>
+      <img class="qr" [src]="qrSrc()" [alt]="'QR code that opens your card'" />
+      <div class="row">
+        <label><span>Size</span>
+          <select class="size" [value]="sizeChoice()" (change)="sizeChoice.set($any($event.target).value)">
+            @for (p of presets; track p.id) {
+              <option [value]="p.id" [selected]="sizeChoice() === p.id">{{ p.label }}</option>
+            }
+            <option value="custom" [selected]="sizeChoice() === 'custom'">Custom</option>
+          </select>
+        </label>
+        @if (sizeChoice() === 'custom') {
+          <label><span>Width in pixels ({{ minWidth }} to {{ maxWidth }})</span>
+            <input type="number" [min]="minWidth" [max]="maxWidth" [value]="customWidth()" (input)="customWidth.set($any($event.target).valueAsNumber)" /></label>
+        }
+      </div>
+      @if (hasLogo()) {
+        <label class="check">
+          <input class="with-logo" type="checkbox" [checked]="withLogo()" (change)="withLogo.set($any($event.target).checked)" />
+          <span>Put my logo in the middle of the QR code.</span>
+        </label>
+      }
+      <p>
+        <a class="download" [href]="pngDownload()" download="ecard-qr.png">Download PNG</a>
+        <a class="download" [href]="svgDownload()" download="ecard-qr.svg">Download SVG</a>
+      </p>
+    </section>
+
+    <section class="panel warn">
+      <h2>Your private manage link</h2>
+      <p><strong>This is the only way to delete your card.</strong> We don't keep it and can't recover it. Save it now, somewhere safe.</p>
+      <div class="copy-row">
+        <input class="manage-link" readonly [value]="manageLink" (focus)="selectAll($event)" aria-label="Manage link" />
+        <button type="button" (click)="copy('manage', manageLink)">{{ copied() === 'manage' ? 'Copied' : 'Copy' }}</button>
+      </div>
+      <label class="check">
+        <input class="saved" type="checkbox" [checked]="saved()" (change)="saved.set($any($event.target).checked)" />
+        <span>I've saved my manage link.</span>
+      </label>
+    </section>
+  } @else {
+    <header>
+      <h1>This page isn't available here</h1>
+      <p>The private details of a new card are only kept in the browser tab where it was made.
+        If you've lost your manage link, the card can't be deleted from here.</p>
+      <p><a routerLink="/cards">Make another card</a></p>
+    </header>
+  }
+</main>

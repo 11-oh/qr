@@ -12,6 +12,7 @@ web/   Angular app               (http://localhost:4200, proxies /api to the API
 Terminal 1 (API):
 
     cd api
+    $env:ASPNETCORE_ENVIRONMENT = "Development"   # PowerShell; sets the local card-link address (see Settings)
     dotnet run --no-launch-profile --urls http://localhost:5022
 
 Terminal 2 (web):
@@ -81,3 +82,50 @@ Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You 
 ## Name and logo
 
 The license above covers the code only. The 11-OH name and logo are not licensed with it: you may not use them to name or promote your own product or service. Saying where the code came from ("based on 11-OH QR") is fine.
+
+## eCards
+
+The same app also makes **business cards** and four **greeting cards** (Birthday, Anniversary, Get well soon, Congratulations). A creator fills in a template, sees the exact card, publishes it, and gets:
+
+- a **card link** (`/c/{id}`) and a **QR code** for it (PNG or SVG, with the same size presets as the QR tool, and an option to put a business card's logo in the middle),
+- a private **manage link** (`/manage/{id}#{token}`), the only way to delete the card. It is shown once and is not stored (only a SHA-256 hash is). It sits after the `#`, so browsers never send it to the server.
+
+Recipients open the link: they see the card, can tap to call or email, and business cards have a **Save contact** (vCard) button. Cards stay online until the creator deletes them. There are no accounts.
+
+| Route | What it is |
+|-------|-----------|
+| `/cards` | choose a template |
+| `/cards/new/:kind` | fill in the card with a live preview, then publish |
+| `/cards/published/:id` | link, QR code and manage link (kept in the tab's sessionStorage so a refresh doesn't lose the token) |
+| `/c/:id` | the public card |
+| `/manage/:id#token` | delete the card |
+
+### Card API
+
+| Endpoint | Notes |
+|----------|-------|
+| `POST /api/cards` | multipart form: `kind` (`business`, `birthday`, `anniversary`, `getwell`, `congrats`), business: `name` (required), `title`, `phone`, `email`, `website`, `photo`, `logo`; greeting: `message` (required), `toName`, `fromName`. Returns 201 `{ id, url, manageToken }` |
+| `GET /api/cards/{id}` | card fields and `hasPhoto` / `hasLogo`; never the token |
+| `GET /api/cards/{id}/photo`, `/logo` | the stored image |
+| `GET /api/cards/{id}/contact.vcf` | vCard, business cards only |
+| `GET /api/cards/{id}/qr` | QR code for the card page; same `format`, `width`, `dark`, `light`, `ecc`, `download` options as `/api/qr`, plus `withLogo=true` to put the card's logo in the middle |
+| `DELETE /api/cards/{id}` | header `X-Manage-Token`; 204, or 404 (wrong token, no token and unknown card look identical) |
+| `POST /api/cards/{id}/report` | form field `reason` (1-300 characters) |
+
+Limits: name, title 80 characters; email 120; website 200; phone 30; to/from 60; message 500 (counted as people see them, so one emoji is one character). Photos and logos are PNG or JPG only (no SVG), up to 1 MB and 16 megapixels; photos are resized to 600 px and logos to 400 px, and every image is re-encoded, which strips anything hidden in it. Websites must be `http`/`https`; text is only ever shown as text, never as HTML, and control and direction-override characters are dropped. `POST /api/cards` accepts at most about 2.5 MB. Photos in portrait/landscape EXIF orientation are turned upright.
+
+All card responses carry `X-Robots-Tag: noindex, nofollow` and `Referrer-Policy: no-referrer`, and the card pages set `noindex`.
+
+### Settings (`api/appsettings.json` or environment)
+
+| Key | Default | Notes |
+|-----|---------|-------|
+| `ConnectionStrings:Cards` | `Data Source=cards.db` | SQLite file for now; the database is created on startup. Azure SQL is a later provider swap |
+| `PublicBaseUrl` | `http://localhost:4200` in Development only | the address encoded in a card's QR code. **Required** outside Development: the API refuses to start unless it is a real, non-localhost address (a printed QR code can't be fixed later) |
+| `RateLimits:CreatePerHour` / `DeletePerHour` / `ReportPerHour` | 10 / 20 / 10 | per client address. IPv6 callers are grouped by /64. Behind a proxy or Azure App Service, set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` (and restrict trusted proxies) so the real client address is used |
+
+### Before launch
+
+- Rate limiting for the public QR image endpoints (`/api/qr`) is still open.
+- Set `PublicBaseUrl`, turn on forwarded headers, and move to a real database.
+- A review process for reported cards (reports are stored in the `Reports` table; nothing reads them yet).

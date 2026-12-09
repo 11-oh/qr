@@ -1,6 +1,9 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using QRCoder;
 using SkiaSharp;
 
@@ -8,14 +11,55 @@ var builder = WebApplication.CreateBuilder(args);
 
 // The Angular dev server proxies /api to this app, so CORS is only needed
 // if the front end is hosted on a different origin.
-var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
-builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+// Read when the services are built (not at startup) so hosting settings and tests can override it.
+builder.Services.AddCors();
+builder.Services.AddOptions<Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions>().Configure<IConfiguration>((o, config) =>
 {
-    if (allowedOrigins.Length > 0)
-        p.WithOrigins(allowedOrigins).WithMethods("GET", "POST").WithExposedHeaders("X-Qr-Ecc", "X-Qr-Width");
-}));
+    var origins = config.GetSection("AllowedOrigins").Get<string[]>() ?? [];
+    if (origins.Length > 0)
+        o.AddDefaultPolicy(p => p.WithOrigins(origins).WithMethods("GET", "POST", "DELETE").WithHeaders("X-Manage-Token")
+            .WithExposedHeaders("X-Qr-Ecc", "X-Qr-Width"));
+});
+
+// Card storage: SQLite file for now (ConnectionStrings:Cards); the SQL Server provider replaces this for Azure SQL.
+builder.Services.AddDbContext<CardsDb>((sp, o) =>
+    o.UseSqlite(sp.GetRequiredService<IConfiguration>().GetConnectionString("Cards") ?? "Data Source=cards.db"));
+
+// Per-address limits on the card endpoints (requests per hour, settings under RateLimits:*PerHour).
+// Behind a proxy/Azure the real client address needs forwarded headers configured at hosting time.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new { error = "Too many requests from this address. Please try again later." }, ct);
+    };
+    void Limit(string name, string setting, int fallback) =>
+        o.AddPolicy(name, http =>
+        {
+            var permits = http.RequestServices.GetRequiredService<IConfiguration>().GetValue<int?>($"RateLimits:{setting}") ?? fallback;
+            return RateLimitPartition.GetFixedWindowLimiter(
+                $"{name}:{ClientAddress.Key(http.Connection.RemoteIpAddress)}",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromHours(1), QueueLimit = 0 });
+        });
+    Limit("create", "CreatePerHour", 10);
+    Limit("delete", "DeletePerHour", 20);
+    Limit("report", "ReportPerHour", 10);
+});
 
 var app = builder.Build();
+
+// QR codes on printed cards must point at the real site, so refuse to start in production without it.
+if (!app.Environment.IsDevelopment())
+{
+    var publicUrl = app.Configuration["PublicBaseUrl"];
+    if (!Uri.TryCreate(publicUrl, UriKind.Absolute, out var uri) || uri.IsLoopback)
+        throw new InvalidOperationException("Set PublicBaseUrl to the public address of the site (for example https://example.com) before running outside Development.");
+}
+
+using (var scope = app.Services.CreateScope())
+    scope.ServiceProvider.GetRequiredService<CardsDb>().Database.EnsureCreated();
 
 app.UseCors();
 
@@ -79,6 +123,9 @@ app.MapPost("/api/qr", async (HttpRequest request) =>
 })
 .DisableAntiforgery() // anonymous public API: no cookies, no login, nothing to forge
 .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(2 * 1024 * 1024));
+
+app.UseRateLimiter();
+app.MapCards();
 
 app.Run();
 
@@ -315,7 +362,7 @@ public static class QrService
         finally { resized?.Dispose(); }
     }
 
-    private static SKBitmap? DecodeLimited(byte[] bytes)
+    internal static SKBitmap? DecodeLimited(byte[] bytes)
     {
         try
         {
