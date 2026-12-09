@@ -41,3 +41,9 @@
 .report textarea { width: 100%; box-sizing: border-box; font: inherit; }
 .link { background: none; border: none; text-decoration: underline; cursor: pointer; color: inherit; font: inherit; }
 .status { text-align: center; }
+
+.public .panel { max-width: 28rem; margin: 1.25rem auto 0; }
+.panel button, .report button.report-send {
+  font: inherit; font-weight: 700; padding: 0.6rem 1.1rem; border-radius: 0.6rem; cursor: pointer; margin: 0.25rem 0.5rem 0.25rem 0;
+}
+.panel button:disabled, .report button:disabled { opacity: 0.5; cursor: not-allowed; }
