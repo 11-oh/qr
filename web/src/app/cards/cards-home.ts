@@ -9,7 +9,7 @@ import { TEMPLATES } from './card-model';
   template: `
     <main class="page">
       <header>
-        <h1>11-OH eCards</h1>
+        <h1>11-OL eCards</h1>
         <p>Make a business card or a greeting card, get a link and a QR code, and share it. No sign-up.</p>
       </header>
       <ul class="tiles">

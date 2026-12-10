@@ -7,8 +7,8 @@ import { CardsHome } from './cards/cards-home';
 import { QrPage } from './qr/qr-page';
 
 export const routes: Routes = [
-  { path: '', component: QrPage, title: '11-OH QR' },
-  { path: 'cards', component: CardsHome, title: '11-OH eCards' },
+  { path: '', component: QrPage, title: '11-OL QR' },
+  { path: 'cards', component: CardsHome, title: '11-OL eCards' },
   { path: 'cards/new/:kind', component: CardNew, title: 'New card' },
   { path: 'cards/published/:id', component: CardPublished, title: 'Your card is live' },
   { path: 'c/:id', component: CardPage, title: 'eCard' },
