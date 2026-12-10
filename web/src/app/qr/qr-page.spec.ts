@@ -59,7 +59,7 @@ describe('QrPage (QR generator)', () => {
 
   it('shows the brand name', async () => {
     const f = await setup();
-    expect(root(f).querySelector('h1')?.textContent).toContain('11-OH QR');
+    expect(root(f).querySelector('h1')?.textContent).toContain('11-OL QR');
   });
 
   it('asks for the default code with a simple GET', async () => {

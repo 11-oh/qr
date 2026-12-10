@@ -33,7 +33,7 @@ describe('App shell', () => {
     await TestBed.inject(Router).navigateByUrl('/');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-qr-page')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('h1')?.textContent).toContain('11-OH QR');
+    expect(fixture.nativeElement.querySelector('h1')?.textContent).toContain('11-OL QR');
   });
 
   it('Unknown_paths_go_to_the_QR_tool', async () => {
