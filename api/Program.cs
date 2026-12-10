@@ -127,6 +127,11 @@ app.MapPost("/api/qr", async (HttpRequest request) =>
 app.UseRateLimiter();
 app.MapCards();
 
+// The built web page is copied into wwwroot when the app is published. API addresses never fall back to it.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.MapFallbackToFile("{*path:regex(^(?!api(/|$)).*$)}", "index.html");
+
 app.Run();
 
 public record QrRequest(
