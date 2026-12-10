@@ -46,6 +46,7 @@ builder.Services.AddRateLimiter(o =>
     Limit("create", "CreatePerHour", 10);
     Limit("delete", "DeletePerHour", 20);
     Limit("report", "ReportPerHour", 10);
+    Limit("qr", "QrPerHour", 1000); // the page previews as you type, so this is generous
 });
 
 var app = builder.Build();
@@ -76,7 +77,8 @@ app.MapGet("/api/qr", (
     string? light,
     string? ecc,
     bool? download) =>
-    QrService.Render(new QrRequest(text, format, size, width, dark, light, ecc, download, null, null, null)));
+    QrService.Render(new QrRequest(text, format, size, width, dark, light, ecc, download, null, null, null)))
+    .RequireRateLimiting("qr");
 
 // POST /api/qr (multipart/form-data): the same fields plus a logo file.
 // Fields: text, format, size, width, dark, light, ecc, download, logo, logoSize, logoBackground
@@ -122,10 +124,20 @@ app.MapPost("/api/qr", async (HttpRequest request) =>
         logo, IntField("logoSize"), BoolField("logoBackground")));
 })
 .DisableAntiforgery() // anonymous public API: no cookies, no login, nothing to forge
+.RequireRateLimiting("qr")
 .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(2 * 1024 * 1024));
 
 app.UseRateLimiter();
-app.MapCards();
+// eCards publish strangers' details under our address and there is no takedown screen yet,
+// so a live site leaves them off unless Cards:Enabled says otherwise.
+var ecards = app.Configuration.GetValue<bool?>("Cards:Enabled") ?? app.Environment.IsDevelopment();
+if (ecards) app.MapCards();
+app.MapGet("/api/features", () => Results.Ok(new { ecards }));
+
+// The built web page is copied into wwwroot when the app is published. API addresses never fall back to it.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.MapFallbackToFile("{*path:nonfile:regex(^(?!api(/|$)).*$)}", "index.html");
 
 app.Run();
 

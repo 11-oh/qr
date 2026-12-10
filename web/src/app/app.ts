@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ThemeToggle } from './theme-toggle';
+import { Features } from './features';
 
 @Component({
   selector: 'app-root',
@@ -8,4 +9,10 @@ import { ThemeToggle } from './theme-toggle';
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
-export class App {}
+export class App {
+  readonly features = inject(Features);
+
+  constructor() {
+    void this.features.load();
+  }
+}

@@ -1,6 +1,8 @@
 <app-theme-toggle />
 <nav class="site-nav" aria-label="Main">
   <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">QR codes</a>
-  <a routerLink="/cards" routerLinkActive="active">eCards</a>
+  @if (features.ecards()) {
+    <a routerLink="/cards" routerLinkActive="active">eCards</a>
+  }
 </nav>
 <router-outlet />
