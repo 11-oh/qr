@@ -12,9 +12,26 @@ describe('App shell', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  const server = (ecards: boolean) =>
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ecards }), { status: 200 })));
+
+  it('Ecards_are_hidden_and_unreachable_when_the_server_has_them_off', async () => {
+    server(false);
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/cards');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(router.url).toBe('/');
+    expect(fixture.nativeElement.querySelector('nav a[href="/cards"]')).toBeNull();
+  });
+
   it('Shell_shows_the_brand_and_nav_links', async () => {
+    server(true);
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl('/');
+    await fixture.whenStable();
+    await new Promise((done) => setTimeout(done));
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const links = Array.from(el.querySelectorAll('nav a')).map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
