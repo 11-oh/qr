@@ -13,11 +13,12 @@ var builder = WebApplication.CreateBuilder(args);
 // if the front end is hosted on a different origin.
 // Read when the services are built (not at startup) so hosting settings and tests can override it.
 builder.Services.AddCors();
+builder.Services.AddContact();
 builder.Services.AddOptions<Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions>().Configure<IConfiguration>((o, config) =>
 {
     var origins = config.GetSection("AllowedOrigins").Get<string[]>() ?? [];
     if (origins.Length > 0)
-        o.AddDefaultPolicy(p => p.WithOrigins(origins).WithMethods("GET", "POST", "DELETE").WithHeaders("X-Manage-Token")
+        o.AddDefaultPolicy(p => p.WithOrigins(origins).WithMethods("GET", "POST", "DELETE").WithHeaders("X-Manage-Token", "Content-Type")
             .WithExposedHeaders("X-Qr-Ecc", "X-Qr-Width"));
 });
 
@@ -46,6 +47,7 @@ builder.Services.AddRateLimiter(o =>
     Limit("create", "CreatePerHour", 10);
     Limit("delete", "DeletePerHour", 20);
     Limit("report", "ReportPerHour", 10);
+    Limit("contact", "ContactPerHour", 5);
     Limit("qr", "QrPerHour", 1000); // the page previews as you type, so this is generous
 });
 
@@ -128,6 +130,7 @@ app.MapPost("/api/qr", async (HttpRequest request) =>
 .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(2 * 1024 * 1024));
 
 app.UseRateLimiter();
+app.MapContact();
 // eCards publish strangers' details under our address and there is no takedown screen yet,
 // so a live site leaves them off unless Cards:Enabled says otherwise.
 var ecards = app.Configuration.GetValue<bool?>("Cards:Enabled") ?? app.Environment.IsDevelopment();
