@@ -1,0 +1,182 @@
+using System.Net.Mail;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http.HttpResults;
+
+public record ContactInput(string? Name, string? Email, string? Message, string? Website, string? Token);
+
+public record ContactMessage(string Name, string Email, string Message, DateTimeOffset SentAt);
+
+/// <summary>Asks Cloudflare Turnstile whether the visitor passed the human check.</summary>
+public interface ITurnstileVerifier
+{
+    Task<bool> VerifyAsync(string token, string? ip, CancellationToken ct);
+}
+
+/// <summary>Delivers a contact message to the site owner.</summary>
+public interface IContactSender
+{
+    Task SendAsync(ContactMessage message, CancellationToken ct);
+}
+
+public static class ContactRules
+{
+    public const int MaxName = 100, MaxEmail = 200, MaxMessage = 2000;
+
+    private static readonly Regex Controls = new(@"[\p{Cc}\p{Cf}  ]+", RegexOptions.Compiled);
+
+    /// <summary>One line, no control characters: safe to use in an email header or a log line.</summary>
+    public static string OneLine(string? s) => Controls.Replace(s ?? "", " ").Trim();
+
+    /// <summary>Keeps line breaks (this is body text) but drops other control characters.</summary>
+    public static string Body(string? s)
+    {
+        var sb = new StringBuilder();
+        foreach (var c in (s ?? "").Replace("\r\n", "\n").Replace('\r', '\n'))
+            if (c == '\n' || !(char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format))
+                sb.Append(c);
+        return sb.ToString().Trim();
+    }
+
+    public static (Dictionary<string, string> Errors, ContactMessage? Message) Validate(ContactInput i)
+    {
+        var errors = new Dictionary<string, string>();
+
+        var name = OneLine(i.Name);
+        if (name.Length == 0) errors["name"] = "Please tell us your name.";
+        else if (name.Length > MaxName) errors["name"] = $"Name must be {MaxName} characters or fewer.";
+
+        var email = (i.Email ?? "").Trim();
+        if (!IsPlainEmail(email)) errors["email"] = "Please enter a valid email address.";
+
+        var message = Body(i.Message);
+        if (message.Length == 0) errors["message"] = "Please write a message.";
+        else if (message.Length > MaxMessage) errors["message"] = $"Message must be {MaxMessage} characters or fewer.";
+
+        return errors.Count > 0
+            ? (errors, null)
+            : (errors, new ContactMessage(name, email, message, DateTimeOffset.UtcNow));
+    }
+
+    /// <summary>A single plain address: no line breaks, spaces, display names or lists.</summary>
+    private static bool IsPlainEmail(string e)
+    {
+        if (e.Length is 0 or > MaxEmail) return false;
+        if (e.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c is ',' or ';' or '<' or '>' or '"')) return false;
+        return MailAddress.TryCreate(e, out var m) && m.Address == e && m.Host.Contains('.');
+    }
+}
+
+public static class ContactEndpoints
+{
+    public static void AddContact(this IServiceCollection services)
+    {
+        services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>(c => c.Timeout = TimeSpan.FromSeconds(5));
+        services.AddSingleton<IContactSender, ContactSender>();
+    }
+
+    public static void MapContact(this WebApplication app)
+    {
+        // The page asks for the public site key; the secret key never leaves the server.
+        app.MapGet("/api/contact/config", (IConfiguration config) =>
+            Results.Ok(new { siteKey = config["Turnstile:SiteKey"] }));
+
+        app.MapPost("/api/contact", async (
+            ContactInput input,
+            HttpContext http,
+            IConfiguration config,
+            ITurnstileVerifier turnstile,
+            IContactSender sender,
+            ILogger<ContactMessage> log) =>
+        {
+            // Fail closed: without the secret key nothing can be checked, so nothing is accepted.
+            if (string.IsNullOrWhiteSpace(config["Turnstile:SecretKey"]))
+                return Results.Json(new { error = "The contact form is not switched on yet." }, statusCode: StatusCodes.Status503ServiceUnavailable);
+
+            // Hidden trap field: people never see it, bots fill it in. Pretend it worked so they move on.
+            if (!string.IsNullOrWhiteSpace(input.Website))
+            {
+                log.LogInformation("Contact form: trap field filled, message dropped.");
+                return Results.Ok(new { ok = true });
+            }
+
+            var (errors, message) = ContactRules.Validate(input);
+            if (message is null)
+                return Results.BadRequest(new { error = "Please check the form.", fields = errors });
+
+            var token = (input.Token ?? "").Trim();
+            if (token.Length is 0 or > 2048
+                || !await turnstile.VerifyAsync(token, http.Connection.RemoteIpAddress?.ToString(), http.RequestAborted))
+                return Results.BadRequest(new { error = "We could not confirm you are a person. Please try again." });
+
+            try { await sender.SendAsync(message, http.RequestAborted); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogError(ex, "Contact form: could not deliver a message.");
+                return Results.Json(new { error = "Sorry, that did not go through. Please try again later." }, statusCode: StatusCodes.Status502BadGateway);
+            }
+            return Results.Ok(new { ok = true });
+        })
+        .DisableAntiforgery() // anonymous public API: no cookies, no login, nothing to forge
+        .RequireRateLimiting("contact")
+        .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(16 * 1024));
+    }
+}
+
+public class TurnstileVerifier(HttpClient http, IConfiguration config, ILogger<TurnstileVerifier> log) : ITurnstileVerifier
+{
+    private const string Url = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+    public async Task<bool> VerifyAsync(string token, string? ip, CancellationToken ct)
+    {
+        try
+        {
+            var form = new Dictionary<string, string>
+            {
+                ["secret"] = config["Turnstile:SecretKey"] ?? "",
+                ["response"] = token,
+            };
+            if (!string.IsNullOrEmpty(ip)) form["remoteip"] = ip;
+
+            using var res = await http.PostAsync(Url, new FormUrlEncodedContent(form), ct);
+            if (!res.IsSuccessStatusCode) return false;
+            using var doc = await System.Text.Json.JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            return doc.RootElement.TryGetProperty("success", out var ok) && ok.ValueKind == System.Text.Json.JsonValueKind.True;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            log.LogWarning(ex, "Turnstile check could not be completed; treating it as failed.");
+            return false; // fail closed
+        }
+    }
+}
+
+/// <summary>
+/// Always writes the message to the log (Application Insights picks it up and an alert can email the owner).
+/// Also emails it when Contact:Smtp:Host and Contact:To are set.
+/// </summary>
+public class ContactSender(IConfiguration config, ILogger<ContactSender> log) : IContactSender
+{
+    public async Task SendAsync(ContactMessage m, CancellationToken ct)
+    {
+        log.LogWarning("New contact message from {Name} <{Email}>: {Message}", m.Name, m.Email, m.Message);
+
+        var host = config["Contact:Smtp:Host"];
+        var to = config["Contact:To"];
+        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(to)) return;
+
+        var user = config["Contact:Smtp:User"];
+        var from = config["Contact:From"] ?? user ?? to;
+        using var mail = new MailMessage(from, to)
+        {
+            Subject = $"11-ol contact: {m.Name}",
+            Body = $"From: {m.Name} <{m.Email}>\nSent: {m.SentAt:u}\n\n{m.Message}",
+        };
+        mail.ReplyToList.Add(new MailAddress(m.Email)); // already checked as a single plain address
+
+        using var smtp = new SmtpClient(host, config.GetValue<int?>("Contact:Smtp:Port") ?? 587) { EnableSsl = true };
+        var password = config["Contact:Smtp:Password"];
+        if (!string.IsNullOrEmpty(user)) smtp.Credentials = new System.Net.NetworkCredential(user, password);
+        await smtp.SendMailAsync(mail, ct);
+    }
+}
